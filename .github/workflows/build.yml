@@ -5,6 +5,9 @@ on:
     branches: [main, master, sona-build]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -59,3 +62,21 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sona-*
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="sona-build-${{ github.run_number }}"
+          gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Sona build ${{ github.run_number }}" \
+            --notes "Sona launcher installers (Windows .exe/.msi, Mac .dmg, Linux .deb/.AppImage)." \
+            $(find out -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' \))
